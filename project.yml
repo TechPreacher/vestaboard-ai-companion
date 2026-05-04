@@ -27,6 +27,9 @@ targets:
         NSHumanReadableCopyright: "© 2026 Sascha Corti"
     entitlements:
       path: VestaboardAICompanion/VestaboardAICompanion.entitlements
+      properties:
+        com.apple.security.app-sandbox: false
+        com.apple.security.network.client: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.corti.VestaboardAICompanion
