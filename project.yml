@@ -1,0 +1,54 @@
+name: VestaboardAICompanion
+options:
+  bundleIdPrefix: com.corti
+  deploymentTarget:
+    macOS: "26.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    DEVELOPMENT_TEAM: M9Y77E7ZX5
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: "Developer ID Application: Sascha Corti (M9Y77E7ZX5)"
+    ENABLE_HARDENED_RUNTIME: YES
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  VestaboardAICompanion:
+    type: application
+    platform: macOS
+    sources:
+      - path: VestaboardAICompanion
+    info:
+      path: VestaboardAICompanion/Info.plist
+      properties:
+        LSUIElement: true
+        CFBundleDisplayName: Vestaboard AI Companion
+        NSHumanReadableCopyright: "© 2026 Sascha Corti"
+    entitlements:
+      path: VestaboardAICompanion/VestaboardAICompanion.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.corti.VestaboardAICompanion
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: VestaboardAICompanion/Info.plist
+  VestaboardAICompanionTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: VestaboardAICompanionTests
+    dependencies:
+      - target: VestaboardAICompanion
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.corti.VestaboardAICompanionTests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  VestaboardAICompanion:
+    build:
+      targets:
+        VestaboardAICompanion: all
+        VestaboardAICompanionTests: [test]
+    test:
+      targets:
+        - VestaboardAICompanionTests
