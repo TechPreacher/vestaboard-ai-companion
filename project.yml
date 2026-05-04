@@ -25,6 +25,9 @@ targets:
         LSUIElement: true
         CFBundleDisplayName: Vestaboard AI Companion
         NSHumanReadableCopyright: "© 2026 Sascha Corti"
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
     entitlements:
       path: VestaboardAICompanion/VestaboardAICompanion.entitlements
       properties:
