@@ -1,5 +1,6 @@
 import Foundation
 
+@MainActor
 @Observable
 final class ModelCatalog {
     static let defaultModels = [
