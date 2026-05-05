@@ -9,11 +9,21 @@ final class AppContainer {
     let modelCatalog = ModelCatalog()
     let scheduler = Scheduler()
     let modelContainer: ModelContainer
+    private(set) var persistenceError: String?
 
     init(settingsStore: SettingsStore = SettingsStore()) {
         self.settingsStore = settingsStore
         self.settings = settingsStore.load()
-        self.modelContainer = try! SchedulePersistence.makeContainer()
+        var fallbackError: String?
+        let container: ModelContainer
+        do {
+            container = try SchedulePersistence.makeContainer()
+        } catch {
+            fallbackError = "On-disk store failed: \(error). Using in-memory fallback. Schedules will not persist."
+            container = try! SchedulePersistence.makeContainer(inMemory: true)
+        }
+        self.modelContainer = container
+        self.persistenceError = fallbackError
     }
 
     func saveSettings() throws {

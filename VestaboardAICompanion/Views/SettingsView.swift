@@ -3,6 +3,8 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(AppContainer.self) private var container
     @State private var statusMessage: String?
+    @State private var localURLDraft: String = ""
+    @State private var localURLError: String?
 
     var body: some View {
         @Bindable var container = container
@@ -20,10 +22,15 @@ struct SettingsView: View {
                                     get: { container.settings.cloudReadWriteKey ?? "" },
                                     set: { container.settings.cloudReadWriteKey = $0 }))
                 } else {
-                    TextField("Local Base URL (http://192.168.x.x:7000)",
-                              text: Binding(
-                                get: { container.settings.localBaseURL?.absoluteString ?? "" },
-                                set: { container.settings.localBaseURL = URL(string: $0) }))
+                    VStack(alignment: .leading, spacing: 4) {
+                        TextField("Local Base URL (http://192.168.x.x:7000)",
+                                  text: $localURLDraft)
+                        if let error = localURLError {
+                            Text(error)
+                                .foregroundStyle(.red)
+                                .font(.caption)
+                        }
+                    }
                     SecureField("Local API Key",
                                 text: Binding(
                                     get: { container.settings.localAPIKey ?? "" },
@@ -64,6 +71,16 @@ struct SettingsView: View {
             HStack {
                 Spacer()
                 Button("Save") {
+                    if container.settings.backend == .local && !localURLDraft.trimmingCharacters(in: .whitespaces).isEmpty {
+                        if let url = validateLocalURL() {
+                            container.settings.localBaseURL = url
+                        } else {
+                            statusMessage = "Local URL is invalid: \(localURLError ?? "")"
+                            return
+                        }
+                    } else if localURLDraft.trimmingCharacters(in: .whitespaces).isEmpty {
+                        container.settings.localBaseURL = nil
+                    }
                     do {
                         try container.saveSettings()
                         statusMessage = "Saved."
@@ -77,5 +94,24 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .padding()
         .frame(minWidth: 480, minHeight: 480)
+        .onAppear {
+            localURLDraft = container.settings.localBaseURL?.absoluteString ?? ""
+        }
+    }
+
+    private func validateLocalURL() -> URL? {
+        let trimmed = localURLDraft.trimmingCharacters(in: .whitespaces)
+        guard trimmed.hasPrefix("http://") || trimmed.hasPrefix("https://") else {
+            localURLError = "URL must start with http:// or https://"
+            return nil
+        }
+        guard let url = URL(string: trimmed),
+              url.host != nil,
+              url.scheme == "http" || url.scheme == "https" else {
+            localURLError = "URL must start with http:// or https://"
+            return nil
+        }
+        localURLError = nil
+        return url
     }
 }
