@@ -1,6 +1,23 @@
 import Foundation
 import SwiftData
 
+/// Shared implementation – called by both Schedule and ScheduleSnapshot.
+@inlinable
+internal func computeNextFireDate(hour: Int, minute: Int, weekdays: [Int],
+                                   after date: Date, calendar: Calendar) -> Date? {
+    var components = DateComponents()
+    components.hour = hour
+    components.minute = minute
+    if weekdays.isEmpty {
+        return calendar.nextDate(after: date, matching: components, matchingPolicy: .nextTime)
+    }
+    return weekdays.compactMap { wd -> Date? in
+        var c = components
+        c.weekday = wd
+        return calendar.nextDate(after: date, matching: c, matchingPolicy: .nextTime)
+    }.min()
+}
+
 /// A Sendable value-type snapshot of a Schedule used to cross actor boundaries.
 struct ScheduleSnapshot: Sendable {
     let id: UUID
@@ -11,6 +28,8 @@ struct ScheduleSnapshot: Sendable {
     let weekdays: [Int]
     let enabled: Bool
     let createdAt: Date
+    let lastFireStatus: String?
+    let lastFiredAt: Date?
 
     init(schedule: Schedule) {
         self.id = schedule.id
@@ -21,22 +40,13 @@ struct ScheduleSnapshot: Sendable {
         self.weekdays = schedule.weekdays
         self.enabled = schedule.enabled
         self.createdAt = schedule.createdAt
+        self.lastFireStatus = schedule.lastFireStatus
+        self.lastFiredAt = schedule.lastFiredAt
     }
 
     func nextFireDate(after date: Date, calendar: Calendar = .current) -> Date? {
-        var components = DateComponents()
-        components.hour = hour
-        components.minute = minute
-        if weekdays.isEmpty {
-            return calendar.nextDate(after: date, matching: components, matchingPolicy: .nextTime)
-        }
-        return weekdays
-            .compactMap { wd -> Date? in
-                var c = components
-                c.weekday = wd
-                return calendar.nextDate(after: date, matching: c, matchingPolicy: .nextTime)
-            }
-            .min()
+        computeNextFireDate(hour: hour, minute: minute, weekdays: weekdays,
+                            after: date, calendar: calendar)
     }
 }
 
@@ -51,6 +61,8 @@ final class Schedule {
     var weekdays: [Int]
     var enabled: Bool
     var createdAt: Date
+    var lastFireStatus: String?
+    var lastFiredAt: Date?
 
     init(id: UUID = UUID(),
          name: String,
@@ -59,7 +71,9 @@ final class Schedule {
          minute: Int,
          weekdays: [Int] = [],
          enabled: Bool = true,
-         createdAt: Date = .now) {
+         createdAt: Date = .now,
+         lastFireStatus: String? = nil,
+         lastFiredAt: Date? = nil) {
         self.id = id
         self.name = name
         self.prompt = prompt
@@ -68,21 +82,12 @@ final class Schedule {
         self.weekdays = weekdays
         self.enabled = enabled
         self.createdAt = createdAt
+        self.lastFireStatus = lastFireStatus
+        self.lastFiredAt = lastFiredAt
     }
 
     func nextFireDate(after date: Date, calendar: Calendar = .current) -> Date? {
-        var components = DateComponents()
-        components.hour = hour
-        components.minute = minute
-        if weekdays.isEmpty {
-            return calendar.nextDate(after: date, matching: components, matchingPolicy: .nextTime)
-        }
-        return weekdays
-            .compactMap { wd -> Date? in
-                var c = components
-                c.weekday = wd
-                return calendar.nextDate(after: date, matching: c, matchingPolicy: .nextTime)
-            }
-            .min()
+        computeNextFireDate(hour: hour, minute: minute, weekdays: weekdays,
+                            after: date, calendar: calendar)
     }
 }

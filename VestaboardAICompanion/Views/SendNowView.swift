@@ -39,25 +39,11 @@ struct SendNowView: View {
     }
 
     private func runOnce() async {
-        guard let openAI = container.makeOpenAIClient() else {
-            status = "Set OpenAI API key in Settings."
-            return
-        }
-        guard let board = container.makeVestaboardClient() else {
-            status = "Set Vestaboard credentials in Settings."
-            return
-        }
         sending = true
         defer { sending = false }
         do {
-            let out = try await MessageGenerator.generate(
-                client: openAI,
-                model: container.settings.openAIModel,
-                userPrompt: prompt
-            )
-            let doc = try VBMLBuilder.build(text: out.text, hints: out.hints)
-            try await board.send(doc)
-            preview = out.text
+            let sent = try await container.runPipeline(prompt: prompt)
+            preview = sent
             status = "Sent."
         } catch {
             status = "Failed: \(error.localizedDescription)"

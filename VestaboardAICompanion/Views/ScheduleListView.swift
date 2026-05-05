@@ -1,5 +1,8 @@
 import SwiftUI
 import SwiftData
+import OSLog
+
+private let log = Logger(subsystem: "com.corti.VestaboardAICompanion", category: "scheduler")
 
 struct ScheduleListView: View {
     @Environment(AppContainer.self) private var container
@@ -32,6 +35,11 @@ struct ScheduleListView: View {
                                         s.hour, s.minute,
                                         s.weekdays.isEmpty ? "daily" : weekdayLabel(s.weekdays)))
                                 .font(.caption).foregroundStyle(.secondary)
+                            if let status = s.lastFireStatus, let when = s.lastFiredAt {
+                                Text("Last: \(status) (\(when.formatted(date: .omitted, time: .shortened)))")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
                         }
                         Spacer()
                         Toggle("", isOn: Binding(
@@ -73,24 +81,28 @@ struct ScheduleListView: View {
         // Capture only Sendable value-type fields before crossing the actor boundary.
         let snapshots = schedules.map { ScheduleSnapshot(schedule: $0) }
         await container.scheduler.reload(snapshots) { snapshot in
-            let prompt = snapshot.prompt
-            Task { @MainActor in await fire(prompt: prompt) }
+            Task { await fire(snapshot: snapshot) }
         }
     }
 
-    private func fire(prompt: String) async {
-        guard let openAI = container.makeOpenAIClient(),
-              let board = container.makeVestaboardClient() else { return }
+    private func fire(snapshot: ScheduleSnapshot) async {
+        let result: String
         do {
-            let out = try await MessageGenerator.generate(
-                client: openAI,
-                model: container.settings.openAIModel,
-                userPrompt: prompt
-            )
-            let doc = try VBMLBuilder.build(text: out.text, hints: out.hints)
-            try await board.send(doc)
+            let sent = try await container.runPipeline(prompt: snapshot.prompt)
+            result = "Sent: \(sent)"
+            log.info("schedule \(snapshot.id) fired ok")
         } catch {
-            // TODO: surface to UI later (see Task 18 if added)
+            result = "Failed: \(error.localizedDescription)"
+            log.error("schedule \(snapshot.id) failed: \(error.localizedDescription)")
+        }
+        // Persist last-fire info to the matching Schedule record.
+        let id = snapshot.id
+        let predicate = #Predicate<Schedule> { $0.id == id }
+        let descriptor = FetchDescriptor<Schedule>(predicate: predicate)
+        if let s = (try? context.fetch(descriptor))?.first {
+            s.lastFireStatus = result
+            s.lastFiredAt = .now
+            try? context.save()
         }
         await reloadScheduler()
     }

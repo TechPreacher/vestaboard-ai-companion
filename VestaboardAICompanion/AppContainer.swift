@@ -1,5 +1,8 @@
 import Foundation
 import SwiftData
+import OSLog
+
+private let log = Logger(subsystem: "com.corti.VestaboardAICompanion", category: "scheduler")
 
 @MainActor
 @Observable
@@ -44,5 +47,34 @@ final class AppContainer {
     func makeOpenAIClient() -> OpenAIClient? {
         guard let key = settings.openAIAPIKey, !key.isEmpty else { return nil }
         return OpenAIClient(apiKey: key)
+    }
+
+    func runPipeline(prompt: String) async throws -> String {
+        guard let openAI = makeOpenAIClient() else {
+            throw PipelineError.openAINotConfigured
+        }
+        guard let board = makeVestaboardClient() else {
+            throw PipelineError.vestaboardNotConfigured
+        }
+        let out = try await MessageGenerator.generate(
+            client: openAI,
+            model: settings.openAIModel,
+            userPrompt: prompt
+        )
+        let doc = try VBMLBuilder.build(text: out.text, hints: out.hints)
+        try await board.send(doc)
+        return out.text
+    }
+
+    enum PipelineError: Error, LocalizedError {
+        case openAINotConfigured
+        case vestaboardNotConfigured
+
+        var errorDescription: String? {
+            switch self {
+            case .openAINotConfigured: "OpenAI API key not configured."
+            case .vestaboardNotConfigured: "Vestaboard credentials not configured."
+            }
+        }
     }
 }

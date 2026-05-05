@@ -1,5 +1,8 @@
 import SwiftUI
 import SwiftData
+import OSLog
+
+private let log = Logger(subsystem: "com.corti.VestaboardAICompanion", category: "scheduler")
 
 @main
 struct VestaboardAICompanionApp: App {
@@ -35,18 +38,24 @@ struct VestaboardAICompanionApp: App {
 
     @MainActor
     private func fire(snapshot: ScheduleSnapshot) async {
-        guard let openAI = container.makeOpenAIClient(),
-              let board = container.makeVestaboardClient() else { return }
+        let result: String
         do {
-            let out = try await MessageGenerator.generate(
-                client: openAI,
-                model: container.settings.openAIModel,
-                userPrompt: snapshot.prompt
-            )
-            let doc = try VBMLBuilder.build(text: out.text, hints: out.hints)
-            try await board.send(doc)
+            let sent = try await container.runPipeline(prompt: snapshot.prompt)
+            result = "Sent: \(sent)"
+            log.info("schedule \(snapshot.id) fired ok")
         } catch {
-            // ignore failures silently for v1
+            result = "Failed: \(error.localizedDescription)"
+            log.error("schedule \(snapshot.id) failed: \(error.localizedDescription)")
+        }
+        // Persist last-fire info to the matching Schedule record.
+        let context = ModelContext(container.modelContainer)
+        let id = snapshot.id
+        let predicate = #Predicate<Schedule> { $0.id == id }
+        let fetchDescriptor = FetchDescriptor<Schedule>(predicate: predicate)
+        if let s = (try? context.fetch(fetchDescriptor))?.first {
+            s.lastFireStatus = result
+            s.lastFiredAt = .now
+            try? context.save()
         }
         await reloadAllSchedules()
     }
