@@ -60,7 +60,7 @@ struct SendNowView: View {
             preview = out.text
             status = "Sent."
         } catch {
-            status = "Failed: \(error)"
+            status = "Failed: \(error.localizedDescription)"
         }
     }
 }

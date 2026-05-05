@@ -33,4 +33,16 @@ struct VBMLBuilderTests {
         let doc = try VBMLBuilder.build(text: "HI", hints: hints)
         #expect(doc.components[0].style?.fill == "red")
     }
+
+    @Test func rejectsUnsupportedCharacter() {
+        let hints = StyleHints()
+        #expect(throws: VBMLBuilder.BuildError.self) {
+            try VBMLBuilder.build(text: "CAFÉ", hints: hints)
+        }
+    }
+
+    @Test func acceptsBasicASCII() throws {
+        let doc = try VBMLBuilder.build(text: "HI 123!", hints: StyleHints())
+        #expect(doc.components[0].template == "HI 123!")
+    }
 }
